@@ -1,0 +1,103 @@
+# Webshop – vizsgaremek
+
+RESTful webshop: **ASP.NET Core Web API (C#, .NET 10)** backend, **SQL Server** adatbázis, webes kliens a `wwwroot` mappában.
+
+## Felépítés
+
+```
+Webshop/
+├── Controllers/     REST API végpontok (csak a kéréseket fogadják, a logikát a Services végzi)
+├── Services/        Üzleti logika (kosár, rendelés, termékek, bejelentkezés, JWT token)
+├── Models/          Adatbázis-entitások (Product, Category, Order, ...)
+├── Dtos/            Amit az API kiad / fogad (nem az entitásokat adjuk ki közvetlenül)
+├── Data/            AppDbContext (EF Core) + DbSeeder (kezdő adatok)
+├── Exceptions/      Saját kivételek + egységes hibakezelés (ProblemDetails JSON)
+├── wwwroot/         Webes kliens (HTML/CSS/JS) – ide kerül a dizájn; js/api.js hívja az API-t
+├── Webshop.Tests/   Automatikus tesztek (xUnit, integrációs tesztek)
+├── docs/            Adatbázis leírás, diagram
+└── Webshop.http     Kipróbálható API kérések Visual Studióhoz
+```
+
+## Használt technológiák
+
+| Technológia | Mire kell |
+|---|---|
+| ASP.NET Core Web API (.NET 10, C#) | REST szerver |
+| Entity Framework Core 10 + SQL Server (LocalDB) | Adatbázis-kezelés kódból (code first, migrációk) |
+| ASP.NET Core Identity | Felhasználók, jelszó-hash, szerepkörök (Admin / Customer) |
+| JWT (JSON Web Token) | Bejelentkezés REST API-hoz: a kliens tokent küld minden kérésnél |
+| Swagger (Swashbuckle) | Interaktív API dokumentáció és tesztelés a böngészőben |
+| xUnit + WebApplicationFactory + EF InMemory | Automatikus tesztek |
+| Bootstrap | Reszponzív (asztali + mobil) megjelenés a kliensen |
+
+## Indítás (Visual Studio 2026)
+
+1. Nyisd meg a `Webshop.sln` fájlt.
+2. **Első alkalommal** hozd létre a migrációt: *Tools → NuGet Package Manager → Package Manager Console*, majd:
+   ```
+   Add-Migration InitialCreate -Project Webshop
+   ```
+   (A `Migrations` mappát commitoljátok fel, így a csapat többi tagjának már nem kell ezt futtatnia.)
+3. Indítsd el (F5). Induláskor az alkalmazás automatikusan létrehozza a `WebshopDb` adatbázist, és feltölti kezdő adatokkal.
+4. Megnyílik a **Swagger** oldal (`/swagger`), ahol minden végpont kipróbálható. A webes kliens a gyökércímen érhető el (`http://localhost:5077/`).
+
+> Parancssorból: `dotnet tool install --global dotnet-ef`, majd `dotnet ef migrations add InitialCreate` és `dotnet run`.
+
+### Kezdő felhasználók
+
+| Szerep | E-mail | Jelszó |
+|---|---|---|
+| Admin | `admin@webshop.hu` | `Admin123!` |
+| Vásárló | `vasarlo@webshop.hu` | `Vasarlo123!` |
+
+**Swaggerben belépés:** `POST /api/auth/login` → a válaszból másold ki a `token` értékét → jobb felül **Authorize** gomb → illeszd be.
+
+## API végpontok
+
+| Metódus | Útvonal | Jogosultság | Leírás |
+|---|---|---|---|
+| POST | `/api/auth/register` | – | Regisztráció (Customer szerepkör), tokent ad vissza |
+| POST | `/api/auth/login` | – | Bejelentkezés, tokent ad vissza |
+| GET | `/api/auth/me` | belépve | Saját adatok |
+| GET | `/api/categories` | – | Kategóriák |
+| GET | `/api/categories/{id}` | – | Egy kategória |
+| POST / PUT / DELETE | `/api/categories[/{id}]` | Admin | Kategória felvitele / módosítása / törlése |
+| GET | `/api/products?search=&categoryId=&minPrice=&maxPrice=` | – | Terméklista szűréssel |
+| GET | `/api/products/{id}` | – | Termék adatlap |
+| POST / PUT / DELETE | `/api/products[/{id}]` | Admin | Termék felvitele / módosítása / törlése (soft delete) |
+| GET | `/api/cart` | belépve | Saját kosár (tételek, végösszeg) |
+| POST | `/api/cart/items` | belépve | Kosárba tétel `{ productId, quantity }` |
+| PUT | `/api/cart/items/{productId}` | belépve | Darabszám módosítása `{ quantity }` |
+| DELETE | `/api/cart/items/{productId}` | belépve | Tétel törlése a kosárból |
+| DELETE | `/api/cart` | belépve | Kosár ürítése |
+| POST | `/api/orders` | belépve | Rendelés leadása a kosárból `{ shippingAddress }` |
+| GET | `/api/orders` | belépve | Saját rendelések |
+| GET | `/api/orders/{id}` | belépve | Egy rendelés (vásárló csak a sajátját látja) |
+| GET | `/api/orders/all` | Admin | Összes rendelés |
+| PUT | `/api/orders/{id}/status` | Admin | Állapot módosítása `{ status: "Shipped" }`; `Cancelled` esetén a készlet visszaáll |
+
+**Válaszkódok:** `200` OK, `201` létrehozva, `204` törölve, `400` hibás adat / üzleti szabály, `401` nincs bejelentkezve, `403` nincs jogosultság, `404` nem található. Hiba esetén a válasz egységes JSON (`title`, `detail`).
+
+## Frontend bekötése
+
+A `wwwroot/js/api.js` minden API hívást egy függvénybe csomagol (`api.login`, `api.getProducts`, `api.addToCart`, `api.placeOrder`, …), és kezeli a tokent is. A dizájn oldalain így elég:
+
+```html
+<script type="module">
+  import { api } from "/js/api.js";
+  const products = await api.getProducts({ search: "póló" });
+</script>
+```
+
+A `wwwroot/index.html` csak egy ideiglenes demó oldal, ami bizonyítja, hogy a kliens az API-ból kapja az adatokat.
+
+## Tesztek
+
+Visual Studio: *Test → Run All Tests* (vagy `dotnet test`). A tesztek a teljes API-t elindítják memóriában futó adatbázissal, és valódi HTTP kérésekkel ellenőrzik:
+
+- regisztráció, bejelentkezés, hibás jelszó, token nélküli hozzáférés;
+- termékek listázása, szűrése, jogosultságok (vendég 401, vásárló 403, admin 201), validáció;
+- kosár: darabszám összeadása, készletkorlát, törlés;
+- rendelés: üres kosár, készletcsökkenés, kosár ürülése, ár rögzítése, más rendelésének elrejtése, törléskor készlet-visszaállítás.
+
+A tesztek eredményéről (Test Explorer képernyőkép) készült kép a tesztelési dokumentációba kerül.

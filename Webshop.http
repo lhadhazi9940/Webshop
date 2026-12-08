@@ -1,0 +1,111 @@
+### Webshop API – kipróbálható kérések (Visual Studióban a kérés feletti "Send request" linkkel futtatható)
+@baseUrl = http://localhost:5077
+# A login válaszából a "token" értékét másold ide:
+@token = IDE_JON_A_TOKEN
+
+### Termékek listája
+GET {{baseUrl}}/api/products
+
+### Keresés és szűrés
+GET {{baseUrl}}/api/products?search=póló&maxPrice=10000
+
+### Egy termék
+GET {{baseUrl}}/api/products/1
+
+### Kategóriák
+GET {{baseUrl}}/api/categories
+
+### Regisztráció
+POST {{baseUrl}}/api/auth/register
+Content-Type: application/json
+
+{
+  "email": "uj.vasarlo@example.com",
+  "password": "Jelszo123!",
+  "fullName": "Új Vásárló"
+}
+
+### Bejelentkezés (teszt vásárló)
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "vasarlo@webshop.hu",
+  "password": "Vasarlo123!"
+}
+
+### Bejelentkezés (admin)
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@webshop.hu",
+  "password": "Admin123!"
+}
+
+### Saját adataim
+GET {{baseUrl}}/api/auth/me
+Authorization: Bearer {{token}}
+
+### Kosár megtekintése
+GET {{baseUrl}}/api/cart
+Authorization: Bearer {{token}}
+
+### Termék kosárba tétele
+POST {{baseUrl}}/api/cart/items
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "productId": 1,
+  "quantity": 2
+}
+
+### Darabszám módosítása
+PUT {{baseUrl}}/api/cart/items/1
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "quantity": 3
+}
+
+### Rendelés leadása
+POST {{baseUrl}}/api/orders
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "shippingAddress": "1234 Budapest, Példa utca 1."
+}
+
+### Rendeléseim
+GET {{baseUrl}}/api/orders
+Authorization: Bearer {{token}}
+
+### ADMIN: új termék
+POST {{baseUrl}}/api/products
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "Új termék",
+  "description": "Leírás",
+  "price": 1990,
+  "stock": 10,
+  "imageUrl": null,
+  "categoryId": 1
+}
+
+### ADMIN: összes rendelés
+GET {{baseUrl}}/api/orders/all
+Authorization: Bearer {{token}}
+
+### ADMIN: rendelés állapotának módosítása
+PUT {{baseUrl}}/api/orders/1/status
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "status": "Shipped"
+}

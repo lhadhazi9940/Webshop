@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Webshop</title>
+  <link rel="stylesheet" href="/lib/bootstrap/dist/css/bootstrap.min.css" />
+  <link rel="stylesheet" href="/css/site.css" />
+</head>
+<body>
+  <main class="container py-4">
+    <h1 class="mb-3">Webshop</h1>
+    <p class="text-muted">Demó: a termékek a <code>/api/products</code> végpontról töltődnek be.
+      API dokumentáció: <a href="/swagger">/swagger</a></p>
+
+    <div class="row g-2 mb-3">
+      <div class="col-sm-6"><input id="search" class="form-control" placeholder="Keresés..." /></div>
+      <div class="col-sm-4"><select id="category" class="form-select"><option value="">Minden kategória</option></select></div>
+    </div>
+
+    <div id="error" class="alert alert-danger d-none"></div>
+    <div id="products" class="row g-3"></div>
+  </main>
+
+  <script type="module">
+    import { api } from "/js/api.js";
+
+    const productsEl = document.getElementById("products");
+    const errorEl = document.getElementById("error");
+    const searchEl = document.getElementById("search");
+    const categoryEl = document.getElementById("category");
+    const priceFormat = new Intl.NumberFormat("hu-HU", { style: "currency", currency: "HUF", maximumFractionDigits: 0 });
+
+    function showError(message) {
+      errorEl.textContent = message;
+      errorEl.classList.remove("d-none");
+    }
+
+    function renderProducts(products) {
+      productsEl.replaceChildren(...products.map((product) => {
+        const col = document.createElement("div");
+        col.className = "col-12 col-sm-6 col-lg-4";
+        col.innerHTML = `
+          <div class="card h-100">
+            <div class="card-body">
+              <h5 class="card-title"></h5>
+              <h6 class="card-subtitle mb-2 text-muted"></h6>
+              <p class="card-text"></p>
+              <strong></strong>
+            </div>
+          </div>`;
+        col.querySelector(".card-title").textContent = product.name;
+        col.querySelector(".card-subtitle").textContent = product.categoryName;
+        col.querySelector(".card-text").textContent = product.description;
+        col.querySelector("strong").textContent = priceFormat.format(product.price);
+        return col;
+      }));
+    }
+
+    async function loadProducts() {
+      try {
+        renderProducts(await api.getProducts({ search: searchEl.value, categoryId: categoryEl.value }));
+      } catch (error) {
+        showError(error.message);
+      }
+    }
+
+    async function loadCategories() {
+      const categories = await api.getCategories();
+      for (const category of categories) {
+        categoryEl.add(new Option(category.name, category.id));
+      }
+    }
+
+    searchEl.addEventListener("input", loadProducts);
+    categoryEl.addEventListener("change", loadProducts);
+
+    await loadCategories().catch((error) => showError(error.message));
+    await loadProducts();
+  </script>
+</body>
+</html>
