@@ -59,10 +59,11 @@ Webshop/
 | POST | `/api/auth/register` | – | Regisztráció (Customer szerepkör), tokent ad vissza |
 | POST | `/api/auth/login` | – | Bejelentkezés, tokent ad vissza |
 | GET | `/api/auth/me` | belépve | Saját adatok |
+| GET / PUT | `/api/auth/profile` | belépve | Rendeléshez mentett profil megtekintése / módosítása |
 | GET | `/api/categories` | – | Kategóriák |
 | GET | `/api/categories/{id}` | – | Egy kategória |
 | POST / PUT / DELETE | `/api/categories[/{id}]` | Admin | Kategória felvitele / módosítása / törlése |
-| GET | `/api/products?search=&categoryId=&minPrice=&maxPrice=` | – | Terméklista szűréssel |
+| GET | `/api/products?search=&categoryId=&minPrice=&maxPrice=&inStock=&sort=` | – | Terméklista szűréssel és rendezéssel |
 | GET | `/api/products/{id}` | – | Termék adatlap |
 | POST / PUT / DELETE | `/api/products[/{id}]` | Admin | Termék felvitele / módosítása / törlése (soft delete) |
 | GET | `/api/cart` | belépve | Saját kosár (tételek, végösszeg) |
@@ -91,6 +92,10 @@ A `wwwroot/js/api.js` minden API hívást egy függvénybe csomagol (`api.login`
 ```
 
 A `wwwroot/index.html` terméklistát, regisztrációt és bejelentkezést tartalmaz. Bejelentkezés után a felhasználó kezelheti a kosarát, rendelést adhat le, és megtekintheti a saját rendeléseit. Az összesítő elfogadása után a rendszer a rendelés számát az oldalon mutatja; e-mailt nem küld.
+
+A terméklistában a képek az admin által megadott URL-ről jelennek meg; hiányzó vagy hibás kép esetén helyettesítő szöveg látható. A készletjelző 0 darabnál piros, 1–5 darabnál sárga, 6 darabtól zöld; az állapotot szöveg is jelzi. A részletek gomb az aktuális termékadatokat és készletet mutatja, és innen is kosárba lehet tenni a terméket. Név, kategória, ár és készlet szerint lehet szűrni, név vagy ár szerint rendezni. Az API `sort` értékei: `NameAscending` (alapértelmezett), `NameDescending`, `PriceAscending`, `PriceDescending`; `inStock=true` esetén csak a készleten lévő termékek szerepelnek.
+
+A bejelentkezett felhasználó profiljában szerkesztheti a nevét, telefonszámát és számlázási/szállítási címét; a néven kívüli adatok opcionálisak. Rendelés indításakor a rendszer a mentett adatokat tölti be. Sikeres rendelés a nevét, telefonszámát és számlázási címét frissíti, házhozszállításnál a szállítási címét is; személyes átvételkor a korábban mentett szállítási cím megmarad. A rendeléskor megadott e-mail-cím nem módosítja a bejelentkezési e-mail-címet. A rendelés és a profil frissítése ugyanabban a tranzakcióban történik. A profilmezőket a `CustomerProfile` migráció adja az adatbázishoz.
 
 Az adminisztrátor bejelentkezés után az **Adminfelület** gombbal éri el a termékek, készlet, kategóriák és rendelések kezelését. Terméktörléskor a termék inaktívvá válik, és kikerül a kosarakból; a felületen nem állítható vissza. Kategória csak akkor törölhető, ha sem aktív, sem inaktív termék nem tartozik hozzá. Az adminfelület termékmódosításkor elküldi a betöltött `expectedStock` értéket: ha a készlet megváltozott, a mentés elutasítva, így az admin frissítés és ismételt kiválasztás után dönthet a módosításról. Az érték opcionális a régebbi API-kliensek számára.
 

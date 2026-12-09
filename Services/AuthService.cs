@@ -10,6 +10,8 @@ public interface IAuthService
     Task<AuthResponse> RegisterAsync(RegisterRequest request);
     Task<AuthResponse> LoginAsync(LoginRequest request);
     Task<UserDto> GetUserAsync(string userId);
+    Task<ProfileDto> GetProfileAsync(string userId);
+    Task<ProfileDto> UpdateProfileAsync(string userId, UpdateProfileRequest request);
 }
 
 public class AuthService(UserManager<ApplicationUser> userManager, ITokenService tokenService) : IAuthService
@@ -57,6 +59,34 @@ public class AuthService(UserManager<ApplicationUser> userManager, ITokenService
 
         return await ToUserDtoAsync(user);
     }
+
+    public async Task<ProfileDto> GetProfileAsync(string userId)
+    {
+        var user = await FindUserAsync(userId);
+        return ToProfileDto(user);
+    }
+
+    public async Task<ProfileDto> UpdateProfileAsync(string userId, UpdateProfileRequest request)
+    {
+        var user = await FindUserAsync(userId);
+        user.FullName = request.FullName.Trim();
+        var phone = string.IsNullOrWhiteSpace(request.PhoneNumber) ? null : request.PhoneNumber.Trim();
+        if (user.PhoneNumber != phone)
+            user.PhoneNumberConfirmed = false;
+        user.PhoneNumber = phone;
+        user.BillingAddress = string.IsNullOrWhiteSpace(request.BillingAddress) ? null : request.BillingAddress.Trim();
+        user.ShippingAddress = string.IsNullOrWhiteSpace(request.ShippingAddress) ? null : request.ShippingAddress.Trim();
+        var result = await userManager.UpdateAsync(user);
+        if (!result.Succeeded)
+            throw new BusinessRuleException(string.Join(" ", result.Errors.Select(e => e.Description)));
+        return ToProfileDto(user);
+    }
+
+    private async Task<ApplicationUser> FindUserAsync(string userId) =>
+        await userManager.FindByIdAsync(userId) ?? throw new NotFoundException("A felhasználó nem található.");
+
+    private static ProfileDto ToProfileDto(ApplicationUser user) =>
+        new(user.FullName, user.PhoneNumber, user.BillingAddress, user.ShippingAddress);
 
     private async Task<AuthResponse> CreateAuthResponseAsync(ApplicationUser user)
     {

@@ -46,8 +46,21 @@ public class ProductService(AppDbContext db) : IProductService
             products = products.Where(p => p.Price <= query.MaxPrice);
         }
 
-        return await products
-            .OrderBy(p => p.Name)
+        if (query.InStock)
+        {
+            products = products.Where(p => p.Stock > 0);
+        }
+
+        var sorted = query.Sort switch
+        {
+            ProductSort.NameDescending => products.OrderByDescending(p => p.Name).ThenBy(p => p.Id),
+            ProductSort.PriceAscending => products.OrderBy(p => p.Price).ThenBy(p => p.Name).ThenBy(p => p.Id),
+            ProductSort.PriceDescending => products.OrderByDescending(p => p.Price).ThenBy(p => p.Name).ThenBy(p => p.Id),
+            ProductSort.NameAscending => products.OrderBy(p => p.Name).ThenBy(p => p.Id),
+            _ => throw new ArgumentOutOfRangeException(nameof(query.Sort))
+        };
+
+        return await sorted
             .Select(ToDto)
             .ToListAsync();
     }

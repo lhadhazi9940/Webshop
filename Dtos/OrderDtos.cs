@@ -47,8 +47,7 @@ public sealed record PlaceOrderRequest : IValidatableObject
     public string CustomerEmail { get; init; } = string.Empty;
 
     [Required, MaxLength(30)]
-    [RegularExpression(@"[ \t]*(?:\+36|06)[ -]?(?:[0-9][ -]?){7,8}[0-9][ \t]*",
-        ErrorMessage = "Adj meg egy magyar telefonszámot +36 vagy 06 előtaggal, például +36 30 123 4567.")]
+    [RegularExpression(CheckoutValidation.PhonePattern, ErrorMessage = CheckoutValidation.PhoneError)]
     public string PhoneNumber { get; init; } = string.Empty;
 
     [Required, MaxLength(300)]
@@ -71,13 +70,13 @@ public sealed record PlaceOrderRequest : IValidatableObject
 
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
-        if (!string.IsNullOrWhiteSpace(BillingAddress) && !IsValidAddress(BillingAddress))
+        if (!string.IsNullOrWhiteSpace(BillingAddress) && !CheckoutValidation.IsValidAddress(BillingAddress))
             yield return new ValidationResult("A számlázási cím 4 jegyű irányítószámmal kezdődjön, amelyet további címadatok követnek, például 1111 Budapest, Teszt utca 1.", [nameof(BillingAddress)]);
 
         if (ShippingMethod == Models.ShippingMethod.HomeDelivery && string.IsNullOrWhiteSpace(ShippingAddress))
             yield return new ValidationResult("Házhozszállításhoz szállítási cím szükséges.", [nameof(ShippingAddress)]);
         else if (ShippingMethod == Models.ShippingMethod.HomeDelivery &&
-                 !IsValidAddress(ShippingAddress!))
+                 !CheckoutValidation.IsValidAddress(ShippingAddress!))
             yield return new ValidationResult("A szállítási cím 4 jegyű irányítószámmal kezdődjön, amelyet további címadatok követnek, például 1111 Budapest, Teszt utca 1.", [nameof(ShippingAddress)]);
 
         if ((ShippingMethod == Models.ShippingMethod.Pickup && PaymentMethod != Models.PaymentMethod.Cash) ||
@@ -85,7 +84,14 @@ public sealed record PlaceOrderRequest : IValidatableObject
             yield return new ValidationResult("A szállítási és fizetési mód nem használható együtt.", [nameof(PaymentMethod)]);
     }
 
-    private static bool IsValidAddress(string address) =>
+}
+
+public static class CheckoutValidation
+{
+    public const string PhonePattern = @"[ \t]*(?:\+36|06)[ -]?(?:[0-9][ -]?){7,8}[0-9][ \t]*";
+    public const string PhoneError = "Adj meg egy magyar telefonszámot +36 vagy 06 előtaggal, például +36 30 123 4567.";
+
+    public static bool IsValidAddress(string address) =>
         Regex.IsMatch(address.Trim(), @"\A[1-9][0-9]{3}[ ,]+(?=[^\r\n]*\p{L})[^\r\n]{3,}\z");
 }
 

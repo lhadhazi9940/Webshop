@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Webshop</title>
   <link rel="stylesheet" href="/lib/bootstrap/dist/css/bootstrap.min.css" />
-  <link rel="stylesheet" href="/css/site.css" />
+  <link rel="stylesheet" href="/css/site.css?v=3" />
 </head>
 <body>
   <main class="container py-4">
@@ -52,6 +52,37 @@
           <a id="admin-link" href="/admin.html" class="btn btn-outline-primary btn-sm ms-2 d-none">Adminfelület</a>
           <button id="logout" type="button" class="btn btn-outline-secondary btn-sm ms-2">Kijelentkezés</button>
         </div>
+      </div>
+    </section>
+
+    <section id="profile-section" class="card mb-4 d-none" aria-labelledby="profile-heading">
+      <div class="card-body">
+        <h2 id="profile-heading" class="h5">Profilom</h2>
+        <details id="profile-details">
+          <summary>Profiladatok megtekintése és szerkesztése</summary>
+          <p class="form-text">A megadott adatokat rendeléskor előre kitöltjük. Sikeres rendelés után a rendelésben megadott adatok frissítik a profilt.</p>
+          <form id="profile-form" class="row g-2 mt-1">
+            <div class="col-md-6">
+              <label for="profile-name" class="form-label">Név</label>
+              <input id="profile-name" class="form-control" autocomplete="name" maxlength="100" required />
+            </div>
+            <div class="col-md-6">
+              <label for="profile-phone" class="form-label">Telefonszám</label>
+              <input id="profile-phone" class="form-control" type="tel" autocomplete="tel" maxlength="30" aria-describedby="profile-phone-help" />
+              <div id="profile-phone-help" class="form-text">Például +36 30 123 4567.</div>
+            </div>
+            <div class="col-md-6">
+              <label for="profile-billing" class="form-label">Számlázási cím</label>
+              <input id="profile-billing" class="form-control" autocomplete="billing street-address" maxlength="300" aria-describedby="profile-address-help" />
+            </div>
+            <div class="col-md-6">
+              <label for="profile-shipping" class="form-label">Szállítási cím</label>
+              <input id="profile-shipping" class="form-control" autocomplete="shipping street-address" maxlength="300" aria-describedby="profile-address-help" />
+            </div>
+            <div id="profile-address-help" class="form-text">Irányítószám és címadatok, pl. 1111 Budapest, Teszt utca 1. A néven kívül minden mező elhagyható.</div>
+            <div class="col-12"><button class="btn btn-primary" type="submit">Profil mentése</button></div>
+          </form>
+        </details>
       </div>
     </section>
 
@@ -140,12 +171,31 @@
     </section>
 
     <h2 class="h4">Termékek</h2>
-    <div class="row g-2 mb-3">
-      <div class="col-sm-6"><input id="search" class="form-control" aria-label="Termék keresése" placeholder="Keresés..." /></div>
-      <div class="col-sm-4"><select id="category" class="form-select" aria-label="Kategória"><option value="">Minden kategória</option></select></div>
+    <div class="row g-2 mb-3 align-items-end">
+      <div class="col-sm-6 col-lg-3"><label for="search" class="form-label">Keresés</label><input id="search" class="form-control" placeholder="Termék keresése..." /></div>
+      <div class="col-sm-6 col-lg-2"><label for="category" class="form-label">Kategória</label><select id="category" class="form-select"><option value="">Minden kategória</option></select></div>
+      <div class="col-sm-6 col-lg-2"><label for="min-price" class="form-label">Minimum ár (Ft)</label><input id="min-price" class="form-control" type="number" min="0" step="0.01" /></div>
+      <div class="col-sm-6 col-lg-2"><label for="max-price" class="form-label">Maximum ár (Ft)</label><input id="max-price" class="form-control" type="number" min="0" step="0.01" /></div>
+      <div class="col-sm-6 col-lg-3"><label for="sort" class="form-label">Rendezés</label><select id="sort" class="form-select"><option value="NameAscending">Név szerint A–Z</option><option value="NameDescending">Név szerint Z–A</option><option value="PriceAscending">Ár szerint növekvő</option><option value="PriceDescending">Ár szerint csökkenő</option></select></div>
+      <div class="col-12"><div class="form-check"><input id="in-stock" class="form-check-input" type="checkbox" /><label for="in-stock" class="form-check-label">Csak készleten lévő termékek</label></div></div>
+      <div id="filter-message" class="text-danger" role="status"></div>
     </div>
+    <p id="products-empty" class="d-none">Nincs a szűrésnek megfelelő termék.</p>
     <div id="products" class="row g-3"></div>
+
+    <dialog id="product-dialog" class="product-dialog" aria-labelledby="product-dialog-title">
+      <div class="d-flex justify-content-between align-items-start gap-3">
+        <h2 id="product-dialog-title" class="h4"></h2>
+        <button id="close-product" type="button" class="btn-close" aria-label="Bezárás"></button>
+      </div>
+      <div id="product-dialog-image"></div>
+      <p id="product-dialog-category" class="text-muted"></p>
+      <p id="product-dialog-description"></p>
+      <p id="product-dialog-stock"></p>
+      <p id="product-dialog-price" class="h5"></p>
+      <button id="product-dialog-cart" type="button" class="btn btn-primary">Kosárba</button>
+    </dialog>
   </main>
-  <script type="module" src="/js/shop.js?v=6"></script>
+  <script type="module" src="/js/shop.js?v=8"></script>
 </body>
 </html>
