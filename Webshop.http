@@ -71,13 +71,28 @@ Content-Type: application/json
 }
 
 ### Rendelés leadása
+# Az összesítő tételei és szállítási díja egyezzenek a kosárral és az aktuális feltételekkel.
 POST {{baseUrl}}/api/orders
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
-  "shippingAddress": "1234 Budapest, Példa utca 1."
+  "customerName": "Teszt Vásárló",
+  "customerEmail": "vasarlo@webshop.hu",
+  "phoneNumber": "+36 30 123 4567",
+  "shippingMethod": "HomeDelivery",
+  "paymentMethod": "CashOnDelivery",
+  "shippingAddress": "1234 Budapest, Példa utca 1.",
+  "billingAddress": "1234 Budapest, Példa utca 1.",
+  "expectedShippingFee": 1000,
+  "expectedItems": [
+    { "productId": 1, "productName": "Vezeték nélküli fülhallgató", "quantity": 3, "unitPrice": 24990 }
+  ]
 }
+
+### Aktuális átvételi feltételek
+GET {{baseUrl}}/api/orders/checkout-options
+Authorization: Bearer {{token}}
 
 ### Rendeléseim
 GET {{baseUrl}}/api/orders
@@ -100,6 +115,21 @@ Content-Type: application/json
 ### ADMIN: összes rendelés
 GET {{baseUrl}}/api/orders/all
 Authorization: Bearer {{token}}
+
+### ADMIN: termék módosítása (expectedStock = a szerkesztés előtt látott készlet)
+PUT {{baseUrl}}/api/products/1
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "Vezeték nélküli fülhallgató",
+  "description": "Bluetooth 5.3, zajszűrés, 30 óra üzemidő.",
+  "price": 24990,
+  "stock": 30,
+  "expectedStock": 25,
+  "imageUrl": null,
+  "categoryId": 1
+}
 
 ### ADMIN: rendelés állapotának módosítása
 PUT {{baseUrl}}/api/orders/1/status

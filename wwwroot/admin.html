@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Adminisztráció – Webshop</title>
+  <link rel="stylesheet" href="/lib/bootstrap/dist/css/bootstrap.min.css" />
+  <link rel="stylesheet" href="/css/site.css" />
+</head>
+<body>
+  <main class="container py-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+      <h1 class="h2 mb-0">Adminisztráció</h1>
+      <a href="/" class="btn btn-outline-secondary">Vissza a webshopba</a>
+    </div>
+    <div id="admin-message" class="alert d-none" role="status" aria-live="polite"></div>
+    <div id="admin-denied" class="alert alert-warning d-none">
+      Az adminfelülethez adminisztrátori bejelentkezés szükséges. Jelentkezz be a webshop főoldalán.
+    </div>
+    <div id="admin-content" class="d-none">
+      <div class="mb-3">
+        <span id="admin-user"></span>
+        <button id="refresh" type="button" class="btn btn-outline-secondary btn-sm ms-2">Adatok frissítése</button>
+      </div>
+      <nav class="mb-4" aria-label="Adminisztrációs szakaszok">
+        <a href="#products-heading" class="me-3">Termékek és készlet</a>
+        <a href="#categories-heading" class="me-3">Kategóriák</a>
+        <a href="#orders-heading">Rendelések</a>
+      </nav>
+
+      <section class="card mb-4" aria-labelledby="products-heading">
+        <div class="card-body">
+          <h2 id="products-heading" class="h4">Termékek és készlet</h2>
+          <form id="product-form" class="row g-2 mb-4">
+            <h3 id="product-form-heading" class="h6">Új termék</h3>
+            <div class="col-md-6">
+              <label for="product-name" class="form-label">Terméknév</label>
+              <input id="product-name" class="form-control" maxlength="150" required />
+            </div>
+            <div class="col-md-6">
+              <label for="product-category" class="form-label">Kategória</label>
+              <select id="product-category" class="form-select" required></select>
+            </div>
+            <div class="col-12">
+              <label for="product-description" class="form-label">Leírás</label>
+              <textarea id="product-description" class="form-control" maxlength="2000" rows="2"></textarea>
+            </div>
+            <div class="col-sm-4">
+              <label for="product-price" class="form-label">Ár (Ft)</label>
+              <input id="product-price" type="number" class="form-control" min="1" max="99999999.99" step="0.01" required />
+            </div>
+            <div class="col-sm-4">
+              <label for="product-stock" class="form-label">Készlet (db)</label>
+              <input id="product-stock" type="number" class="form-control" min="0" max="100000" step="1" required />
+            </div>
+            <div class="col-sm-4">
+              <label for="product-image" class="form-label">Kép URL (nem kötelező)</label>
+              <input id="product-image" class="form-control" maxlength="500" />
+            </div>
+            <div class="col-12">
+              <button type="submit" class="btn btn-primary">Termék mentése</button>
+              <button id="cancel-product" type="button" class="btn btn-outline-secondary d-none">Mégse</button>
+            </div>
+          </form>
+          <p class="text-muted">A törölt termék kikerül a webshopból és a kosarakból, de a korábbi rendelésekben megmarad. A felületen nem állítható vissza.</p>
+          <div class="table-responsive">
+            <table class="table align-middle">
+              <thead><tr><th>Termék</th><th>Kategória</th><th>Ár</th><th>Készlet</th><th>Műveletek</th></tr></thead>
+              <tbody id="products-list"></tbody>
+            </table>
+          </div>
+          <p id="products-empty" class="d-none">Nincs aktív termék.</p>
+        </div>
+      </section>
+
+      <section class="card mb-4" aria-labelledby="categories-heading">
+        <div class="card-body">
+          <h2 id="categories-heading" class="h4">Kategóriák</h2>
+          <form id="category-form" class="row g-2 align-items-end mb-4">
+            <h3 id="category-form-heading" class="h6">Új kategória</h3>
+            <div class="col-sm-4">
+              <label for="category-name" class="form-label">Kategórianév</label>
+              <input id="category-name" class="form-control" maxlength="100" required />
+            </div>
+            <div class="col-sm-5">
+              <label for="category-description" class="form-label">Leírás</label>
+              <input id="category-description" class="form-control" maxlength="500" />
+            </div>
+            <div class="col-sm-auto">
+              <button type="submit" class="btn btn-primary">Kategória mentése</button>
+              <button id="cancel-category" type="button" class="btn btn-outline-secondary d-none">Mégse</button>
+            </div>
+          </form>
+          <p class="text-muted">Csak olyan kategória törölhető, amelyhez sem aktív, sem törölt termék nem tartozik.</p>
+          <div class="table-responsive">
+            <table class="table align-middle">
+              <thead><tr><th>Kategória</th><th>Leírás</th><th>Aktív termékek</th><th>Műveletek</th></tr></thead>
+              <tbody id="categories-list"></tbody>
+            </table>
+          </div>
+          <p id="categories-empty" class="d-none">Nincs kategória.</p>
+        </div>
+      </section>
+
+      <section class="card mb-4" aria-labelledby="orders-heading">
+        <div class="card-body">
+          <h2 id="orders-heading" class="h4">Rendelések</h2>
+          <p class="text-muted">Törléskor a rendelés tételei visszakerülnek a készletre; a törölt rendelés állapota nem módosítható.</p>
+          <div id="orders-list"></div>
+          <p id="orders-empty" class="d-none">Nincs rendelés.</p>
+        </div>
+      </section>
+    </div>
+  </main>
+  <script type="module" src="/js/admin.js?v=1"></script>
+</body>
+</html>

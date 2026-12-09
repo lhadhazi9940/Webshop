@@ -31,8 +31,11 @@ async function request(path, { method = "GET", body } = {}) {
 
   const data = await response.json().catch(() => null);
   if (!response.ok) {
-    const message = data?.detail ?? data?.title ?? `Hiba történt (${response.status})`;
-    throw new Error(message);
+    const validationErrors = data?.errors ? Object.values(data.errors).flat().join(" ") : "";
+    const message = data?.detail ?? (validationErrors || data?.title || `Hiba történt (${response.status})`);
+    const error = new Error(message);
+    error.status = response.status;
+    throw error;
   }
   return data;
 }
@@ -74,14 +77,18 @@ export const api = {
   addToCart: (productId, quantity = 1) => request("/cart/items", { method: "POST", body: { productId, quantity } }),
   updateCartItem: (productId, quantity) => request(`/cart/items/${productId}`, { method: "PUT", body: { quantity } }),
   removeFromCart: (productId) => request(`/cart/items/${productId}`, { method: "DELETE" }),
+  clearCart: () => request("/cart", { method: "DELETE" }),
 
-  placeOrder: (shippingAddress) => request("/orders", { method: "POST", body: { shippingAddress } }),
+  getCheckoutOptions: () => request("/orders/checkout-options"),
+  placeOrder: (order) => request("/orders", { method: "POST", body: order }),
   getMyOrders: () => request("/orders"),
 
   createProduct: (product) => request("/products", { method: "POST", body: product }),
   updateProduct: (id, product) => request(`/products/${id}`, { method: "PUT", body: product }),
   deleteProduct: (id) => request(`/products/${id}`, { method: "DELETE" }),
   createCategory: (category) => request("/categories", { method: "POST", body: category }),
+  updateCategory: (id, category) => request(`/categories/${id}`, { method: "PUT", body: category }),
+  deleteCategory: (id) => request(`/categories/${id}`, { method: "DELETE" }),
   getAllOrders: () => request("/orders/all"),
   updateOrderStatus: (id, status) => request(`/orders/${id}/status`, { method: "PUT", body: { status } }),
 };

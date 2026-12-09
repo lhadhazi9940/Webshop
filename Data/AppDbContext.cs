@@ -25,6 +25,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
         builder.Entity<Product>(entity =>
         {
             entity.Property(p => p.Price).HasPrecision(10, 2);
+            entity.Property(p => p.Price).IsConcurrencyToken();
+            entity.Property(p => p.Stock).IsConcurrencyToken();
+            entity.Property(p => p.Name).IsConcurrencyToken();
+            entity.Property(p => p.IsActive).IsConcurrencyToken();
 
             entity.HasOne(p => p.Category)
                 .WithMany(c => c.Products)
@@ -35,6 +39,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
         builder.Entity<CartItem>(entity =>
         {
             entity.HasIndex(ci => new { ci.UserId, ci.ProductId }).IsUnique();
+            entity.Property(ci => ci.Quantity).IsConcurrencyToken();
 
             entity.HasOne(ci => ci.User)
                 .WithMany(u => u.CartItems)
@@ -50,8 +55,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
         builder.Entity<Order>(entity =>
         {
             entity.Property(o => o.TotalPrice).HasPrecision(12, 2);
+            entity.Property(o => o.ShippingFee).HasPrecision(12, 2);
 
             entity.Property(o => o.Status).HasConversion<string>().HasMaxLength(20);
+            entity.Property(o => o.ShippingMethod).HasConversion<string>().HasMaxLength(20);
+            entity.Property(o => o.PaymentMethod).HasConversion<string>().HasMaxLength(20);
 
             entity.HasOne(o => o.User)
                 .WithMany(u => u.Orders)

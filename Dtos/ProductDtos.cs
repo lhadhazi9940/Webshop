@@ -26,6 +26,9 @@ public class ProductRequest
     [Range(0, 100000)]
     public int Stock { get; set; }
 
+    [Range(0, 100000)]
+    public int? ExpectedStock { get; set; }
+
     [MaxLength(500)]
     public string? ImageUrl { get; set; }
 

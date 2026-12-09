@@ -12,6 +12,9 @@ namespace Webshop.Controllers;
 [Route("api/orders")]
 public class OrdersController(IOrderService orderService) : ControllerBase
 {
+    [HttpGet("checkout-options")]
+    public ActionResult<CheckoutOptionsDto> GetCheckoutOptions() => Ok(orderService.GetCheckoutOptions());
+
     [HttpPost]
     public async Task<ActionResult<OrderDto>> Place(PlaceOrderRequest request)
     {

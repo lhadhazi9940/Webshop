@@ -70,7 +70,8 @@ Webshop/
 | PUT | `/api/cart/items/{productId}` | belépve | Darabszám módosítása `{ quantity }` |
 | DELETE | `/api/cart/items/{productId}` | belépve | Tétel törlése a kosárból |
 | DELETE | `/api/cart` | belépve | Kosár ürítése |
-| POST | `/api/orders` | belépve | Rendelés leadása a kosárból `{ shippingAddress }` |
+| GET | `/api/orders/checkout-options` | belépve | Aktuális szállítási díj és átvételi hely |
+| POST | `/api/orders` | belépve | Rendelés leadása ügyfél-, számlázási és átvételi adatokkal, valamint az ellenőrzött kosárral |
 | GET | `/api/orders` | belépve | Saját rendelések |
 | GET | `/api/orders/{id}` | belépve | Egy rendelés (vásárló csak a sajátját látja) |
 | GET | `/api/orders/all` | Admin | Összes rendelés |
@@ -89,7 +90,13 @@ A `wwwroot/js/api.js` minden API hívást egy függvénybe csomagol (`api.login`
 </script>
 ```
 
-A `wwwroot/index.html` csak egy ideiglenes demó oldal, ami bizonyítja, hogy a kliens az API-ból kapja az adatokat.
+A `wwwroot/index.html` terméklistát, regisztrációt és bejelentkezést tartalmaz. Bejelentkezés után a felhasználó kezelheti a kosarát, rendelést adhat le, és megtekintheti a saját rendeléseit. Az összesítő elfogadása után a rendszer a rendelés számát az oldalon mutatja; e-mailt nem küld.
+
+Az adminisztrátor bejelentkezés után az **Adminfelület** gombbal éri el a termékek, készlet, kategóriák és rendelések kezelését. Terméktörléskor a termék inaktívvá válik, és kikerül a kosarakból; a felületen nem állítható vissza. Kategória csak akkor törölhető, ha sem aktív, sem inaktív termék nem tartozik hozzá. Az adminfelület termékmódosításkor elküldi a betöltött `expectedStock` értéket: ha a készlet megváltozott, a mentés elutasítva, így az admin frissítés és ismételt kiválasztás után dönthet a módosításról. Az érték opcionális a régebbi API-kliensek számára.
+
+Átvétel: személyesen, készpénzzel (helye egyeztetés alapján), vagy házhozszállítással és utánvéttel (1 000 Ft). A szállítási díjat a szerver számítja és a rendeléshez menti. Rendelés előtt az API ellenőrzi a jóváhagyott kosarat és árat, a szállítási díjat, valamint a készletet. Korábbi rendelésekben az új adatok nem feltétlenül állnak rendelkezésre. A kibővített rendelési adatokhoz az alkalmazás induláskor futtatja a migrációt.
+
+A telefonszám magyar `+36` vagy `06` előtaggal, az előtag után 8–9 számjeggyel adható meg; a számjegyek között szóköz vagy kötőjel használható (például `+36 30 123 4567`). A számlázási cím és házhozszállításnál a szállítási cím négyjegyű, nem nullával kezdődő irányítószámmal kezdődjön, amelyet szóközzel vagy vesszővel elválasztott, legalább három karakteres, betűt tartalmazó címadat követ (például `1111 Budapest, Teszt utca 1.`). Ez formátumellenőrzés, nem igazolja az adatok valódiságát. Személyes átvételnél nincs szükség szállítási címre.
 
 ## Tesztek
 

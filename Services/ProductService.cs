@@ -68,7 +68,7 @@ public class ProductService(AppDbContext db) : IProductService
         Apply(product, request);
 
         db.Products.Add(product);
-        await db.SaveChangesAsync();
+        await SaveChangesAsync();
 
         return await GetByIdAsync(product.Id);
     }
@@ -77,9 +77,13 @@ public class ProductService(AppDbContext db) : IProductService
     {
         var product = await FindActiveAsync(id);
         await EnsureCategoryExistsAsync(request.CategoryId);
+        if (request.ExpectedStock is not null && request.ExpectedStock != product.Stock)
+        {
+            throw new BusinessRuleException("A készlet időközben megváltozott. Frissítsd az adatokat, válaszd ki újra a terméket, és ellenőrizd a módosítást.");
+        }
 
         Apply(product, request);
-        await db.SaveChangesAsync();
+        await SaveChangesAsync();
 
         return await GetByIdAsync(id);
     }
@@ -92,7 +96,7 @@ public class ProductService(AppDbContext db) : IProductService
         var cartItems = await db.CartItems.Where(ci => ci.ProductId == id).ToListAsync();
         db.CartItems.RemoveRange(cartItems);
 
-        await db.SaveChangesAsync();
+        await SaveChangesAsync();
     }
 
     private async Task<Product> FindActiveAsync(int id) =>
@@ -115,5 +119,17 @@ public class ProductService(AppDbContext db) : IProductService
         product.Stock = request.Stock;
         product.ImageUrl = string.IsNullOrWhiteSpace(request.ImageUrl) ? null : request.ImageUrl.Trim();
         product.CategoryId = request.CategoryId;
+    }
+
+    private async Task SaveChangesAsync()
+    {
+        try
+        {
+            await db.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new BusinessRuleException("A termék vagy a kosár időközben megváltozott. Frissítsd az oldalt, és próbáld újra.");
+        }
     }
 }
