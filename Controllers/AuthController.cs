@@ -22,4 +22,14 @@ public class AuthController(IAuthService authService) : ControllerBase
     [HttpGet("me")]
     public async Task<ActionResult<UserDto>> Me() =>
         Ok(await authService.GetUserAsync(User.GetUserId()));
+
+    [Authorize]
+    [HttpGet("profile")]
+    public async Task<ActionResult<ProfileDto>> GetProfile() =>
+        Ok(await authService.GetProfileAsync(User.GetUserId()));
+
+    [Authorize]
+    [HttpPut("profile")]
+    public async Task<ActionResult<ProfileDto>> UpdateProfile(UpdateProfileRequest request) =>
+        Ok(await authService.UpdateProfileAsync(User.GetUserId(), request));
 }

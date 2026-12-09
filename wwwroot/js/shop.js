@@ -1,4 +1,4 @@
-import { api } from "/js/api.js?v=4";
+import { api } from "/js/api.js?v=5";
 
 const $ = (id) => document.getElementById(id);
 const priceFormat = new Intl.NumberFormat("hu-HU", { style: "currency", currency: "HUF", maximumFractionDigits: 0 });
@@ -6,6 +6,11 @@ let cart = null;
 let busy = false;
 let checkoutOptions = null;
 let reviewedOrder = null;
+let productRequestId = 0;
+const phonePattern = /^(?:\+36|06)[ -]?(?:[0-9][ -]?){7,8}[0-9]$/;
+const addressPattern = /^[1-9][0-9]{3}[ ,]+(?=[^\r\n]*\p{L})[^\r\n]{3,}$/u;
+const phoneError = "Adj meg egy magyar telefonszámot +36 vagy 06 előtaggal, például +36 30 123 4567.";
+const addressError = (kind) => `A ${kind} cím 4 jegyű irányítószámmal kezdődjön, amelyet további címadatok követnek, például 1111 Budapest, Teszt utca 1.`;
 
 function showMessage(message, isError = false) {
   const element = $("message");
@@ -21,6 +26,7 @@ function renderSession() {
   $("cart-login").classList.toggle("d-none", !!user);
   $("cart-content").classList.toggle("d-none", !user);
   $("orders-section").classList.toggle("d-none", !user);
+  $("profile-section").classList.toggle("d-none", !user);
   $("user-name").textContent = user ? `Bejelentkezve: ${user.fullName}` : "";
   $("user-email").textContent = user ? `(${user.email})` : "";
   if (!user) {
@@ -31,6 +37,10 @@ function renderSession() {
     $("checkout-phone").setCustomValidity("");
     $("shipping-address").setCustomValidity("");
     $("billing-address").setCustomValidity("");
+    $("profile-details").open = false;
+    $("profile-form").reset();
+    for (const id of ["profile-name", "profile-phone", "profile-billing", "profile-shipping"])
+      $(id).setCustomValidity("");
     invalidateReview();
   }
   renderCart();
@@ -55,7 +65,11 @@ function renderOrders(orders) {
     details.className = "border-bottom py-2";
     const summary = document.createElement("summary");
     const date = new Date(order.createdAt).toLocaleString("hu-HU");
-    summary.textContent = `#${order.id} · ${date} · ${statuses[order.status] ?? order.status} · ${priceFormat.format(order.totalPrice)}`;
+    summary.append(document.createTextNode(`#${order.id} · ${date} · ${priceFormat.format(order.totalPrice)} · `));
+    const status = document.createElement("span");
+    status.className = `badge ${order.status === "Cancelled" ? "text-bg-danger" : order.status === "Delivered" ? "text-bg-success" : "text-bg-primary"}`;
+    status.textContent = `Állapot: ${statuses[order.status] ?? order.status}`;
+    summary.append(status);
     const address = document.createElement("p");
     address.className = "mt-2 mb-1";
     address.textContent = order.shippingMethod === "Pickup"
@@ -126,14 +140,33 @@ function validateCheckoutFields() {
   const addressValue = address.value.trim();
   const billingAddressValue = billingAddress.value.trim();
   const delivery = $("shipping-method").value === "HomeDelivery";
-  const addressPattern = /^[1-9][0-9]{3}[ ,]+(?=[^\r\n]*\p{L})[^\r\n]{3,}$/u;
-  phone.setCustomValidity(phoneValue && !/^(?:\+36|06)[ -]?(?:[0-9][ -]?){7,8}[0-9]$/.test(phoneValue)
-    ? "Adj meg egy magyar telefonszámot +36 vagy 06 előtaggal, például +36 30 123 4567." : "");
+  phone.setCustomValidity(phoneValue && !phonePattern.test(phoneValue) ? phoneError : "");
   address.setCustomValidity(delivery && addressValue && !addressPattern.test(addressValue)
-    ? "A szállítási cím 4 jegyű irányítószámmal kezdődjön, amelyet további címadatok követnek, például 1111 Budapest, Teszt utca 1." : "");
+    ? addressError("szállítási") : "");
   billingAddress.setCustomValidity((!delivery || !$("same-billing").checked) &&
     billingAddressValue && !addressPattern.test(billingAddressValue)
-    ? "A számlázási cím 4 jegyű irányítószámmal kezdődjön, amelyet további címadatok követnek, például 1111 Budapest, Teszt utca 1." : "");
+    ? addressError("számlázási") : "");
+}
+
+function validateProfileFields() {
+  const name = $("profile-name");
+  name.setCustomValidity(name.value.trim() ? "" : "Add meg a teljes neved.");
+  const phone = $("profile-phone");
+  const phoneValue = phone.value.trim();
+  phone.setCustomValidity(phoneValue && !phonePattern.test(phoneValue) ? phoneError : "");
+  for (const [id, kind] of [["profile-billing", "számlázási"], ["profile-shipping", "szállítási"]]) {
+    const field = $(id);
+    const value = field.value.trim();
+    field.setCustomValidity(value && !addressPattern.test(value) ? addressError(kind) : "");
+  }
+}
+
+function fillProfile(profile) {
+  $("profile-name").value = profile.fullName;
+  $("profile-phone").value = profile.phoneNumber ?? "";
+  $("profile-billing").value = profile.billingAddress ?? "";
+  $("profile-shipping").value = profile.shippingAddress ?? "";
+  validateProfileFields();
 }
 
 function updateCheckoutFields() {
@@ -210,25 +243,98 @@ async function cartAction(action, successMessage) {
   }
 }
 
+function productImage(product) {
+  const container = document.createElement("div");
+  const placeholder = document.createElement("div");
+  placeholder.className = "product-image product-image-placeholder";
+  placeholder.textContent = "Nincs termékkép";
+  container.append(placeholder);
+  if (!product.imageUrl) return container;
+
+  let url;
+  try {
+    url = new URL(product.imageUrl, location.origin);
+  } catch (error) {
+    if (!(error instanceof TypeError)) throw error;
+    placeholder.textContent = "A termékkép nem jeleníthető meg";
+    return container;
+  }
+  if (url.protocol !== "http:" && url.protocol !== "https:") {
+    placeholder.textContent = "A termékkép nem jeleníthető meg";
+    return container;
+  }
+  const image = document.createElement("img");
+  image.className = "product-image";
+  image.alt = product.name;
+  image.loading = "lazy";
+  image.addEventListener("error", () => {
+    placeholder.textContent = "A termékkép nem jeleníthető meg";
+    container.replaceChildren(placeholder);
+  });
+  image.src = url.href;
+  container.replaceChildren(image);
+  return container;
+}
+
+function renderStockStatus(container, stock) {
+  const dot = document.createElement("span");
+  dot.className = `stock-dot ${stock <= 0 ? "stock-dot-empty" : stock <= 5 ? "stock-dot-low" : "stock-dot-available"}`;
+  dot.setAttribute("aria-hidden", "true");
+  const text = stock <= 0 ? "Nincs készleten"
+    : stock <= 5 ? `Kevés készleten: ${stock} db` : `Készleten: ${stock} db`;
+  container.replaceChildren(dot, document.createTextNode(text));
+}
+
+async function showProduct(id) {
+  try {
+    const product = await api.getProduct(id);
+    $("product-dialog-title").textContent = product.name;
+    $("product-dialog-image").replaceChildren(productImage(product));
+    $("product-dialog-category").textContent = product.categoryName;
+    $("product-dialog-description").textContent = product.description;
+    renderStockStatus($("product-dialog-stock"), product.stock);
+    $("product-dialog-price").textContent = priceFormat.format(product.price);
+    $("product-dialog-cart").disabled = product.stock <= 0;
+    $("product-dialog-cart").onclick = () => {
+      $("product-dialog").close();
+      cartAction(() => api.addToCart(product.id), "A termék a kosárba került.");
+    };
+    if (!$("product-dialog").open) $("product-dialog").showModal();
+  } catch (error) {
+    handleError(error);
+  }
+}
+
 function renderProducts(products) {
+  $("products-empty").classList.toggle("d-none", products.length > 0);
   $("products").replaceChildren(...products.map((product) => {
     const col = document.createElement("div");
     col.className = "col-12 col-sm-6 col-lg-4";
     col.innerHTML = `
       <div class="card h-100">
+        <div class="card-image"></div>
         <div class="card-body d-flex flex-column align-items-start">
           <h3 class="card-title h5"></h3>
           <h4 class="card-subtitle h6 mb-2 text-muted"></h4>
           <p class="card-text"></p>
+          <p class="product-stock mb-2"></p>
           <strong class="mb-3"></strong>
-          <button type="button" class="btn btn-primary mt-auto"></button>
+          <div class="mt-auto d-flex flex-wrap gap-2">
+            <button type="button" class="btn btn-outline-primary product-details">Részletek</button>
+            <button type="button" class="btn btn-primary product-cart"></button>
+          </div>
         </div>
       </div>`;
+    col.querySelector(".card-image").append(productImage(product));
     col.querySelector(".card-title").textContent = product.name;
     col.querySelector(".card-subtitle").textContent = product.categoryName;
     col.querySelector(".card-text").textContent = product.description;
+    renderStockStatus(col.querySelector(".product-stock"), product.stock);
     col.querySelector("strong").textContent = priceFormat.format(product.price);
-    const button = col.querySelector("button");
+    const details = col.querySelector(".product-details");
+    details.setAttribute("aria-label", `${product.name} részletei`);
+    details.addEventListener("click", () => showProduct(product.id));
+    const button = col.querySelector(".product-cart");
     button.textContent = product.stock > 0 ? "Kosárba" : "Nincs készleten";
     button.disabled = product.stock <= 0;
     button.setAttribute("aria-label", `${product.name} ${product.stock > 0 ? "kosárba helyezése" : "nincs készleten"}`);
@@ -239,11 +345,27 @@ function renderProducts(products) {
 }
 
 async function loadProducts() {
+  const requestId = ++productRequestId;
+  const min = $("min-price");
+  const max = $("max-price");
+  const invalid = !min.validity.valid || !max.validity.valid ||
+    (min.value !== "" && max.value !== "" && Number(min.value) > Number(max.value));
+  $("filter-message").textContent = invalid ? "Adj meg érvényes árakat; a minimum nem lehet nagyobb a maximumnál." : "";
+  if (invalid) return null;
   try {
-    renderProducts(await api.getProducts({ search: $("search").value, categoryId: $("category").value }));
+    const products = await api.getProducts({
+      search: $("search").value, categoryId: $("category").value,
+      minPrice: min.value, maxPrice: max.value,
+      inStock: $("in-stock").checked ? true : undefined, sort: $("sort").value
+    });
+    if (requestId === productRequestId) renderProducts(products);
   } catch (error) {
-    handleError(error);
+    if (requestId === productRequestId) {
+      handleError(error);
+      return error;
+    }
   }
+  return null;
 }
 
 async function authenticate(action, message) {
@@ -308,6 +430,47 @@ $("logout").addEventListener("click", () => {
   showMessage("Kijelentkeztél.");
 });
 
+$("profile-details").addEventListener("toggle", async () => {
+  if (!$("profile-details").open) return;
+  $("profile-form").inert = true;
+  try {
+    const profile = await api.getProfile();
+    if ($("profile-details").open) fillProfile(profile);
+  } catch (error) {
+    $("profile-details").open = false;
+    handleError(error);
+  } finally {
+    $("profile-form").inert = false;
+  }
+});
+
+$("profile-form").addEventListener("input", validateProfileFields);
+$("profile-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (busy) return;
+  validateProfileFields();
+  if (!$("profile-form").reportValidity()) return;
+  busy = true;
+  $("profile-form").inert = true;
+  try {
+    const profile = await api.updateProfile({
+      fullName: $("profile-name").value.trim(),
+      phoneNumber: $("profile-phone").value.trim() || null,
+      billingAddress: $("profile-billing").value.trim() || null,
+      shippingAddress: $("profile-shipping").value.trim() || null
+    });
+    fillProfile(profile);
+    api.setCurrentUserName(profile.fullName);
+    $("user-name").textContent = `Bejelentkezve: ${profile.fullName}`;
+    showMessage("A profilodat elmentettük. A rendelés indításakor a mentett adatokat töltjük be.");
+  } catch (error) {
+    handleError(error);
+  } finally {
+    $("profile-form").inert = false;
+    busy = false;
+  }
+});
+
 $("load-orders").addEventListener("click", async () => {
   if (busy) return;
   busy = true;
@@ -333,7 +496,7 @@ $("start-checkout").addEventListener("click", async () => {
   busy = true;
   $("start-checkout").disabled = true;
   try {
-    const [currentCart, options] = await Promise.all([api.getCart(), api.getCheckoutOptions()]);
+    const [currentCart, options, profile] = await Promise.all([api.getCart(), api.getCheckoutOptions(), api.getProfile()]);
     cart = currentCart;
     checkoutOptions = options;
     renderCart();
@@ -342,8 +505,12 @@ $("start-checkout").addEventListener("click", async () => {
       return;
     }
     const user = api.currentUser();
-    $("checkout-name").value = user.fullName;
+    $("checkout-name").value = profile.fullName;
     $("checkout-email").value = user.email;
+    $("checkout-phone").value = profile.phoneNumber ?? "";
+    $("shipping-address").value = profile.shippingAddress ?? "";
+    $("billing-address").value = profile.billingAddress ?? "";
+    $("same-billing").checked = !profile.billingAddress || profile.shippingAddress === profile.billingAddress;
     updateCheckoutFields();
     $("checkout-section").classList.remove("d-none");
     $("checkout-name").focus();
@@ -401,12 +568,19 @@ $("confirm-order").addEventListener("click", async () => {
   $("checkout-form").inert = true;
   try {
     const order = await api.placeOrder(reviewedOrder);
+    api.setCurrentUserName(order.customerName);
+    $("user-name").textContent = `Bejelentkezve: ${order.customerName}`;
+    $("profile-details").open = false;
+    $("profile-form").reset();
     cart = { items: [], total: 0, itemCount: 0 };
     renderCart();
     $("checkout-form").reset();
     $("orders-content").replaceChildren();
     $("load-orders").textContent = "Rendeléseim megjelenítése";
-    showMessage(`A rendelésedet rögzítettük. Rendelésszám: #${order.id}. Fizetendő: ${priceFormat.format(order.totalPrice)}.`);
+    const successMessage = `A rendelésedet rögzítettük. Rendelésszám: #${order.id}. Fizetendő: ${priceFormat.format(order.totalPrice)}.`;
+    showMessage(successMessage);
+    const refreshError = await loadProducts();
+    if (refreshError) showMessage(`${successMessage} A terméklista frissítése nem sikerült: ${refreshError.message}`, true);
   } catch (error) {
     invalidateReview();
     if (error.status === 400) {
@@ -432,6 +606,9 @@ $("confirm-order").addEventListener("click", async () => {
 
 $("search").addEventListener("input", loadProducts);
 $("category").addEventListener("change", loadProducts);
+for (const id of ["min-price", "max-price", "in-stock", "sort"])
+  $(id).addEventListener("change", loadProducts);
+$("close-product").addEventListener("click", () => $("product-dialog").close());
 
 renderSession();
 if (api.currentUser()) {

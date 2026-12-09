@@ -59,6 +59,10 @@ export const api = {
     const user = localStorage.getItem(USER_KEY);
     return user ? JSON.parse(user) : null;
   },
+  setCurrentUserName(fullName) {
+    const user = this.currentUser();
+    if (user) localStorage.setItem(USER_KEY, JSON.stringify({ ...user, fullName }));
+  },
   isAdmin() {
     return this.currentUser()?.roles?.includes("Admin") ?? false;
   },
@@ -72,6 +76,8 @@ export const api = {
   },
   getProduct: (id) => request(`/products/${id}`),
   getCategories: () => request("/categories"),
+  getProfile: () => request("/auth/profile"),
+  updateProfile: (profile) => request("/auth/profile", { method: "PUT", body: profile }),
 
   getCart: () => request("/cart"),
   addToCart: (productId, quantity = 1) => request("/cart/items", { method: "POST", body: { productId, quantity } }),

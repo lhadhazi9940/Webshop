@@ -105,6 +105,17 @@ public class OrderService(AppDbContext db) : IOrderService
             cartItem.Product.Stock -= cartItem.Quantity;
         }
 
+        var user = await db.Users.SingleOrDefaultAsync(u => u.Id == userId)
+            ?? throw new NotFoundException("A felhasználó nem található.");
+        user.FullName = order.CustomerName;
+        if (user.PhoneNumber != order.PhoneNumber)
+            user.PhoneNumberConfirmed = false;
+        user.PhoneNumber = order.PhoneNumber;
+        user.BillingAddress = order.BillingAddress;
+        if (request.ShippingMethod == ShippingMethod.HomeDelivery)
+            user.ShippingAddress = order.ShippingAddress;
+        user.ConcurrencyStamp = Guid.NewGuid().ToString();
+
         db.Orders.Add(order);
         db.CartItems.RemoveRange(cartItems);
         await SaveChangesAsync();
@@ -186,7 +197,7 @@ public class OrderService(AppDbContext db) : IOrderService
         }
         catch (DbUpdateConcurrencyException)
         {
-            throw new BusinessRuleException("A készlet vagy a kosár időközben megváltozott. Frissítsd az oldalt, és próbáld újra.");
+            throw new BusinessRuleException("A készlet, a kosár vagy a profil időközben megváltozott. Frissítsd az oldalt, és próbáld újra.");
         }
     }
 }

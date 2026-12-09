@@ -30,6 +30,37 @@ public class ProductsTests(WebshopApiFactory factory) : IClassFixture<WebshopApi
     }
 
     [Fact]
+    public async Task GetAll_CombinesStockPriceAndSortingFilters()
+    {
+        var admin = await factory.CreateAdminClientAsync();
+        var categories = await (await admin.GetAsync("/api/categories")).ReadAsync<List<CategoryDto>>();
+        var prefix = $"Szűrés{Guid.NewGuid():N}";
+        async Task<ProductDto> Create(string name, decimal price, int stock)
+        {
+            var response = await admin.PostJsonAsync("/api/products", new ProductRequest
+            {
+                Name = $"{prefix}{name}", Price = price, Stock = stock, CategoryId = categories[0].Id
+            });
+            response.EnsureSuccessStatusCode();
+            return await response.ReadAsync<ProductDto>();
+        }
+
+        var cheap = await Create("A", 1000, 3);
+        var expensive = await Create("B", 3000, 2);
+        await Create("C", 2000, 0);
+
+        var response = await admin.GetAsync($"/api/products?search={prefix}&minPrice=500&maxPrice=3000&inStock=true&sort=PriceDescending");
+        var products = await response.ReadAsync<List<ProductDto>>();
+
+        Assert.Equal(new[] { expensive.Id, cheap.Id }, products.Select(p => p.Id));
+        var ascending = await (await admin.GetAsync($"/api/products?search={prefix}&sort=PriceAscending")).ReadAsync<List<ProductDto>>();
+        Assert.Equal(new[] { 1000m, 2000m, 3000m }, ascending.Select(p => p.Price));
+        var byNameDescending = await (await admin.GetAsync($"/api/products?search={prefix}&sort=NameDescending")).ReadAsync<List<ProductDto>>();
+        Assert.Equal(new[] { $"{prefix}C", $"{prefix}B", $"{prefix}A" }, byNameDescending.Select(p => p.Name));
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.GetAsync("/api/products?sort=99")).StatusCode);
+    }
+
+    [Fact]
     public async Task GetById_UnknownId_ReturnsNotFound()
     {
         var client = factory.CreateClient();

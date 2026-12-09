@@ -45,4 +45,17 @@ public class ProductQuery
     public decimal? MinPrice { get; set; }
 
     public decimal? MaxPrice { get; set; }
+
+    public bool InStock { get; set; }
+
+    [EnumDataType(typeof(ProductSort))]
+    public ProductSort Sort { get; set; } = ProductSort.NameAscending;
+}
+
+public enum ProductSort
+{
+    NameAscending,
+    NameDescending,
+    PriceAscending,
+    PriceDescending
 }

@@ -7,7 +7,7 @@
 GET {{baseUrl}}/api/products
 
 ### Keresés és szűrés
-GET {{baseUrl}}/api/products?search=póló&maxPrice=10000
+GET {{baseUrl}}/api/products?search=póló&minPrice=1000&maxPrice=10000&inStock=true&sort=PriceAscending
 
 ### Egy termék
 GET {{baseUrl}}/api/products/1
@@ -46,6 +46,22 @@ Content-Type: application/json
 ### Saját adataim
 GET {{baseUrl}}/api/auth/me
 Authorization: Bearer {{token}}
+
+### Profil megtekintése
+GET {{baseUrl}}/api/auth/profile
+Authorization: Bearer {{token}}
+
+### Profil szerkesztése (a néven kívül minden mező elhagyható)
+PUT {{baseUrl}}/api/auth/profile
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "fullName": "Teszt Vásárló",
+  "phoneNumber": "+36 30 123 4567",
+  "billingAddress": "1234 Budapest, Példa utca 1.",
+  "shippingAddress": "7621 Pécs, Példa utca 2."
+}
 
 ### Kosár megtekintése
 GET {{baseUrl}}/api/cart

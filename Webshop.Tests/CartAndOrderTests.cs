@@ -211,6 +211,50 @@ public class CartAndOrderTests(WebshopApiFactory factory) : IClassFixture<Websho
     }
 
     [Fact]
+    public async Task PlaceOrder_UpdatesProfile_PickupKeepsShippingAddress_AndRejectedOrderDoesNotChangeProfile()
+    {
+        var product = await factory.CreateProductAsync(price: 2000, stock: 5);
+        var customer = await factory.CreateNewCustomerClientAsync();
+        var firstRequest = NewOrderRequest(product) with
+        {
+            CustomerName = "Első Név",
+            ShippingMethod = ShippingMethod.HomeDelivery,
+            PaymentMethod = PaymentMethod.CashOnDelivery,
+            ShippingAddress = "7621 Pécs, Első utca 1.",
+            BillingAddress = "1111 Budapest, Számla utca 2.",
+            ExpectedShippingFee = 1000m
+        };
+        await customer.PostJsonAsync("/api/cart/items", new AddCartItemRequest { ProductId = product.Id, Quantity = 1 });
+        var firstResponse = await customer.PostJsonAsync("/api/orders", firstRequest);
+        Assert.Equal(HttpStatusCode.Created, firstResponse.StatusCode);
+        var firstOrder = await firstResponse.ReadAsync<OrderDto>();
+        var firstProfile = await (await customer.GetAsync("/api/auth/profile")).ReadAsync<ProfileDto>();
+        Assert.Equal(firstRequest.CustomerName, firstProfile.FullName);
+        Assert.Equal(firstRequest.PhoneNumber, firstProfile.PhoneNumber);
+        Assert.Equal(firstRequest.BillingAddress, firstProfile.BillingAddress);
+        Assert.Equal(firstRequest.ShippingAddress, firstProfile.ShippingAddress);
+
+        await customer.PostJsonAsync("/api/cart/items", new AddCartItemRequest { ProductId = product.Id, Quantity = 1 });
+        var rejected = await customer.PostJsonAsync("/api/orders", NewOrderRequest(product) with
+        {
+            CustomerName = "Nem mentett Név",
+            ExpectedShippingFee = 1m
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, rejected.StatusCode);
+        Assert.Equal(firstProfile, await (await customer.GetAsync("/api/auth/profile")).ReadAsync<ProfileDto>());
+
+        var pickup = NewOrderRequest(product) with { CustomerName = "Második Név", BillingAddress = "2222 Budapest, Második utca 3." };
+        Assert.Equal(HttpStatusCode.Created, (await customer.PostJsonAsync("/api/orders", pickup)).StatusCode);
+        var updatedProfile = await (await customer.GetAsync("/api/auth/profile")).ReadAsync<ProfileDto>();
+        Assert.Equal(pickup.CustomerName, updatedProfile.FullName);
+        Assert.Equal(pickup.BillingAddress, updatedProfile.BillingAddress);
+        Assert.Equal(firstRequest.ShippingAddress, updatedProfile.ShippingAddress);
+        var savedFirstOrder = await (await customer.GetAsync($"/api/orders/{firstOrder.Id}")).ReadAsync<OrderDto>();
+        Assert.Equal(firstRequest.CustomerName, savedFirstOrder.CustomerName);
+        Assert.Equal(firstRequest.BillingAddress, savedFirstOrder.BillingAddress);
+    }
+
+    [Fact]
     public async Task PlaceOrder_InvalidPaymentCombinationOrMissingDeliveryAddress_ReturnsBadRequest()
     {
         var product = await factory.CreateProductAsync(price: 2000, stock: 5);
