@@ -1,3 +1,4 @@
+using System.Data;
 using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using Webshop.Data;
@@ -9,6 +10,7 @@ namespace Webshop.Services;
 
 public interface IOrderService
 {
+    CheckoutOptionsDto GetCheckoutOptions();
     Task<OrderDto> PlaceOrderAsync(string userId, PlaceOrderRequest request);
     Task<IReadOnlyList<OrderDto>> GetForUserAsync(string userId);
     Task<OrderDto> GetByIdAsync(int orderId, string userId, bool isAdmin);
@@ -18,20 +20,35 @@ public interface IOrderService
 
 public class OrderService(AppDbContext db) : IOrderService
 {
+    private const decimal HomeDeliveryFee = 1000m;
+    private const string PickupLocation = "Egyeztetés alapján";
+
     private static readonly Expression<Func<Order, OrderDto>> ToDto = o => new OrderDto(
         o.Id,
         o.CreatedAt,
         o.Status,
         o.TotalPrice,
         o.ShippingAddress,
-        o.User.Email ?? string.Empty,
+        o.ContactEmail ?? o.User.Email ?? string.Empty,
         o.Items
             .OrderBy(i => i.Id)
             .Select(i => new OrderItemDto(i.ProductId, i.ProductName, i.UnitPrice, i.Quantity, i.UnitPrice * i.Quantity))
-            .ToList());
+            .ToList(),
+        o.CustomerName,
+        o.PhoneNumber,
+        o.BillingAddress,
+        o.ShippingMethod,
+        o.PaymentMethod,
+        o.ShippingFee);
+
+    public CheckoutOptionsDto GetCheckoutOptions() => new(HomeDeliveryFee, PickupLocation);
 
     public async Task<OrderDto> PlaceOrderAsync(string userId, PlaceOrderRequest request)
     {
+        await using var transaction = db.Database.IsRelational()
+            ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable)
+            : null;
+
         var cartItems = await db.CartItems
             .Include(ci => ci.Product)
             .Where(ci => ci.UserId == userId)
@@ -47,10 +64,32 @@ public class OrderService(AppDbContext db) : IOrderService
             EnsureCanBeOrdered(cartItem);
         }
 
+        var shippingFee = request.ShippingMethod == ShippingMethod.HomeDelivery ? HomeDeliveryFee : 0m;
+        if (request.ExpectedShippingFee != shippingFee ||
+            cartItems.Count != request.ExpectedItems.Count ||
+            cartItems.Any(ci => !request.ExpectedItems.Any(item =>
+                item is not null &&
+                item.ProductId == ci.ProductId &&
+                item.Quantity == ci.Quantity &&
+                item.UnitPrice == ci.Product.Price &&
+                item.ProductName == ci.Product.Name)))
+        {
+            throw new BusinessRuleException("A kosár tartalma, az ár vagy a szállítási díj megváltozott. Frissítsd a kosarat, és ellenőrizd újra a rendelést.");
+        }
+
         var order = new Order
         {
             UserId = userId,
-            ShippingAddress = request.ShippingAddress.Trim(),
+            CustomerName = request.CustomerName.Trim(),
+            ContactEmail = request.CustomerEmail.Trim(),
+            PhoneNumber = request.PhoneNumber.Trim(),
+            BillingAddress = request.BillingAddress.Trim(),
+            ShippingAddress = request.ShippingMethod == ShippingMethod.HomeDelivery
+                ? request.ShippingAddress!.Trim()
+                : PickupLocation,
+            ShippingMethod = request.ShippingMethod,
+            PaymentMethod = request.PaymentMethod,
+            ShippingFee = shippingFee,
             Items = cartItems.Select(ci => new OrderItem
             {
                 ProductId = ci.ProductId,
@@ -59,7 +98,7 @@ public class OrderService(AppDbContext db) : IOrderService
                 Quantity = ci.Quantity
             }).ToList()
         };
-        order.TotalPrice = order.Items.Sum(i => i.UnitPrice * i.Quantity);
+        order.TotalPrice = order.Items.Sum(i => i.UnitPrice * i.Quantity) + order.ShippingFee;
 
         foreach (var cartItem in cartItems)
         {
@@ -68,7 +107,9 @@ public class OrderService(AppDbContext db) : IOrderService
 
         db.Orders.Add(order);
         db.CartItems.RemoveRange(cartItems);
-        await db.SaveChangesAsync();
+        await SaveChangesAsync();
+        if (transaction is not null)
+            await transaction.CommitAsync();
 
         return await GetByIdAsync(order.Id, userId, isAdmin: false);
     }
@@ -118,7 +159,7 @@ public class OrderService(AppDbContext db) : IOrderService
         }
 
         order.Status = newStatus;
-        await db.SaveChangesAsync();
+        await SaveChangesAsync();
 
         return await GetByIdAsync(orderId, order.UserId, isAdmin: true);
     }
@@ -134,6 +175,18 @@ public class OrderService(AppDbContext db) : IOrderService
         {
             throw new BusinessRuleException(
                 $"Nincs elég készlet a(z) \"{cartItem.Product.Name}\" termékből (elérhető: {cartItem.Product.Stock} db).");
+        }
+    }
+
+    private async Task SaveChangesAsync()
+    {
+        try
+        {
+            await db.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new BusinessRuleException("A készlet vagy a kosár időközben megváltozott. Frissítsd az oldalt, és próbáld újra.");
         }
     }
 }

@@ -53,7 +53,7 @@ public class CartService(AppDbContext db) : ICartService
         EnsureStock(product, newQuantity);
         cartItem.Quantity = newQuantity;
 
-        await db.SaveChangesAsync();
+        await SaveChangesAsync();
         return await GetAsync(userId);
     }
 
@@ -64,7 +64,7 @@ public class CartService(AppDbContext db) : ICartService
         EnsureStock(cartItem.Product, quantity);
         cartItem.Quantity = quantity;
 
-        await db.SaveChangesAsync();
+        await SaveChangesAsync();
         return await GetAsync(userId);
     }
 
@@ -73,7 +73,7 @@ public class CartService(AppDbContext db) : ICartService
         var cartItem = await FindItemAsync(userId, productId);
 
         db.CartItems.Remove(cartItem);
-        await db.SaveChangesAsync();
+        await SaveChangesAsync();
 
         return await GetAsync(userId);
     }
@@ -83,7 +83,7 @@ public class CartService(AppDbContext db) : ICartService
         var cartItems = await db.CartItems.Where(ci => ci.UserId == userId).ToListAsync();
 
         db.CartItems.RemoveRange(cartItems);
-        await db.SaveChangesAsync();
+        await SaveChangesAsync();
     }
 
     private async Task<CartItem> FindItemAsync(string userId, int productId) =>
@@ -98,6 +98,18 @@ public class CartService(AppDbContext db) : ICartService
         {
             throw new BusinessRuleException(
                 $"Nincs elég készlet a(z) \"{product.Name}\" termékből (elérhető: {product.Stock} db).");
+        }
+    }
+
+    private async Task SaveChangesAsync()
+    {
+        try
+        {
+            await db.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new BusinessRuleException("A kosár időközben megváltozott. Frissítsd az oldalt, és próbáld újra.");
         }
     }
 }

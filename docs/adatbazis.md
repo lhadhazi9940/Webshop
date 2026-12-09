@@ -60,6 +60,13 @@ erDiagram
         nvarchar Status
         decimal TotalPrice
         nvarchar ShippingAddress
+        nvarchar CustomerName
+        nvarchar ContactEmail
+        nvarchar PhoneNumber
+        nvarchar BillingAddress
+        nvarchar ShippingMethod
+        nvarchar PaymentMethod
+        decimal ShippingFee
     }
     OrderItems {
         int Id PK
@@ -82,7 +89,7 @@ erDiagram
 | `Categories` | Termékkategóriák | 1 kategória → sok termék. Nem törölhető, amíg van terméke. |
 | `Products` | Termékek, ár, készlet | Törléskor csak `IsActive = 0` lesz (soft delete), mert régi rendelések hivatkozhatnak rá. |
 | `CartItems` | Kosár tételei | (UserId, ProductId) páros egyedi: egy termék egyszer van a kosárban, a darabszám nő. |
-| `Orders` | Rendelés fejléce: dátum, állapot, végösszeg, szállítási cím | Állapot: `New`, `Processing`, `Shipped`, `Delivered`, `Cancelled` |
+| `Orders` | Rendelés fejléce: vevő- és címadatok, átvételi és fizetési mód, szállítási díj, végösszeg | Állapot: `New`, `Processing`, `Shipped`, `Delivered`, `Cancelled`. A migráció előtti rendelések új mezői üresek lehetnek. |
 | `OrderItems` | Rendelés tételei | A termék **neve és ára a rendelés pillanatában** mentődik, így későbbi árváltozás nem módosítja a régi rendeléseket. |
 
 ## Diagram és export (dump) elkészítése a vizsgaanyaghoz
